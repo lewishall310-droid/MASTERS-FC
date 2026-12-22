@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masters FC Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@700&display=swap">
+<style>
+body{margin:0;font:14px Inter,sans-serif;background:#f4f8f6;color:#10231a}[hidden]{display:none!important}
+h1,.logo{font-family:Oswald,sans-serif}button,input{font:inherit;min-height:44px;border-radius:8px}
+input{border:1px solid #9aa8a0;padding:0 10px}button{border:0;background:#0b6b3a;color:#fff;padding:0 16px;cursor:pointer}
+#login{max-width:340px;margin:12vh auto;display:grid;gap:12px;padding:20px}#app{display:flex;flex-wrap:wrap;min-height:100vh}
+nav{flex:1 0 230px;background:#0d2318;color:#fff;padding:20px;display:flex;flex-direction:column;gap:6px}
+nav button{display:flex;align-items:center;gap:10px;background:none;text-align:left}nav button:hover{background:#1b3a2a}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .2s}button:hover svg.i{transform:scale(1.2)}
+main{flex:999 1 340px;min-width:0;padding:28px;display:grid;gap:18px;align-content:start}
+.card{background:#fff;border:1px solid #dbe4df;border-radius:12px;padding:20px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+@media(prefers-reduced-motion:reduce){svg.i{transition:none}}
+</style></head><body>
+<form id="login"><h1>Masters FC Admin</h1>
+<input id="email" type="email" placeholder="Email" aria-label="Email" required>
+<input id="pass" type="password" placeholder="Password" aria-label="Password">
+<button>Log in</button><button type="button" id="forgot">Email me a password reset</button><p id="msg" role="status"></p></form>
+<div id="app" hidden>
+<nav><strong class="logo">MASTERS FC</strong><p id="who"></p>
+<button><svg class="i" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Dashboard</button>
+<button id="out"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg>Log out</button></nav>
+<main><h1>Admin workspace</h1>
+<div class="row"><div class="card">Fans signed up<h2 id="fans">–</h2></div><div class="card">Matches saved<h2 id="count">–</h2></div></div>
+<section class="card"><b>Visits last month</b><p>Sample line only. Visit tracking is not connected yet.</p>
+<svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Sample visits graph"><polyline fill="none" stroke="#0b6b3a" stroke-width="2" points="0,80 40,65 80,70 120,45 160,55 200,30 240,40 300,15"/></svg></section>
+<section class="card"><b>Next 3 fixtures</b><div class="row" id="next"></div></section></main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_="https://ivwoshvpxgaigpnpluqq.supabase.co";
+const KEY="sb_publishable_yZqPHjtyi9zv2ofbo1OGpg_8XSZMUNV"; // never the service_role or secret key
+const $=id=>document.getElementById(id);
+if(KEY.startsWith("PASTE")){$("msg").textContent="Add your publishable key in admin.html first."}else{
+const db=supabase.createClient(URL_,KEY);
+async function show(){
+  const {data:{session}}=await db.auth.getSession(); if(!session)return;
+  const {data:ok,error}=await db.rpc("is_admin");
+  if(error||!ok){await db.auth.signOut();$("msg").textContent=error?error.message:"This account is not an admin.";return}
+  $("login").hidden=true;$("app").hidden=false;$("who").textContent=session.user.email;
+  const f=await db.from("subscribers").select("*",{count:"exact",head:true});
+  $("fans").textContent=f.error?"Error":f.count;
+  const m=await db.from("matches").select("*");
+  if(m.error){$("next").textContent=m.error.message;return}
+  $("count").textContent=m.data.length;
+  const key=Object.keys(m.data[0]||{}).find(k=>/kickoff|match_?date|date|starts/i.test(k));
+  const list=key?m.data.filter(x=>new Date(x[key])>new Date()).sort((a,b)=>new Date(a[key])-new Date(b[key])).slice(0,3):[];
+  $("next").replaceChildren(...list.map(x=>{const p=document.createElement("p");
+    p.textContent=Object.entries(x).filter(([k,v])=>v!==null&&/opponent|home|away|date|kickoff|time|venue/i.test(k)).map(e=>e[1]).join(", ");return p}));
+  if(!list.length)$("next").textContent="No upcoming fixtures found.";
+}
+$("login").onsubmit=async e=>{e.preventDefault();$("msg").textContent="";
+  const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
+  if(error)$("msg").textContent=error.message;else show()};
+$("forgot").onclick=async()=>{const {error}=await db.auth.resetPasswordForEmail($("email").value,{redirectTo:location.href.split("#")[0]});
+  $("msg").textContent=error?error.message:"Check your email for the reset link."};
+db.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")setTimeout(async()=>{const p=prompt("New password");
+  if(p){const {error}=await db.auth.updateUser({password:p});alert(error?error.message:"Password changed.")}},0)});
+$("out").onclick=async()=>{await db.auth.signOut();location.reload()};
+show();
+}
+</script></body></html>
