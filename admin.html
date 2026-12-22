@@ -2,19 +2,24 @@
 <title>Masters FC Admin</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@700&display=swap">
 <style>
-body{margin:0;font:14px Inter,sans-serif;background:#f4f8f6;color:#10231a}[hidden]{display:none!important}
+body{margin:0;font:14px Inter,sans-serif;background:#f4f8f6;color:#0b3d24}[hidden]{display:none!important}
 h1,.logo{font-family:Oswald,sans-serif}button,input{font:inherit;min-height:44px;border-radius:8px}
 input{border:1px solid #9aa8a0;padding:0 10px}button{border:0;background:#0b6b3a;color:#fff;padding:0 16px;cursor:pointer}
 #login{display:grid;gap:12px}#app{display:flex;flex-wrap:wrap;min-height:100vh}
-nav{flex:1 0 230px;background:#0d2318;color:#fff;padding:20px;display:flex;flex-direction:column;gap:6px}
-nav button{display:flex;align-items:center;gap:10px;background:none;text-align:left}nav button:hover{background:#1b3a2a}
+nav{flex:1 0 230px;background:#0b3d24;color:#fff;padding:20px;display:flex;flex-direction:column;gap:6px}
+nav button{display:flex;align-items:center;gap:10px;background:none;text-align:left}nav button:hover{background:#14603a}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .2s}button:hover svg.i{transform:scale(1.2)}
 main{flex:999 1 340px;min-width:0;padding:28px;display:grid;gap:18px;align-content:start}
 .card{background:#fff;border:1px solid #dbe4df;border-radius:12px;padding:20px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-#gate{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#0d2318}
-#gate::before{content:"";position:absolute;inset:-20px;background:url(team.jpg) center/cover;filter:blur(8px) brightness(.55)}
+#gate{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#0b3d24}
+#gate::before{content:"";position:absolute;inset:-20px;background:url(action-player.jpg) center/cover;filter:blur(5px) brightness(.6)}
 #login{position:relative;width:min(340px,86vw);margin:20px 0;background:#fff;border-radius:16px;padding:24px}#login h1{margin:0;text-align:center}
-#login .alt{background:#fff;color:#10231a;border:1px solid #9aa8a0}#login .link{background:none;color:#0b6b3a}
+#login .alt{background:#fff;color:#0b3d24;border:1px solid #9aa8a0}#login .link{background:none;color:#0b6b3a}
+select,textarea{font:inherit;min-height:44px;border-radius:8px;border:1px solid #9aa8a0;padding:8px}
+nav button.on{background:#14603a}button{transition:transform .15s,filter .15s}button:hover{filter:brightness(1.15);transform:translateY(-2px)}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}form.f label{display:grid;gap:4px}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #dbe4df;padding:10px 0}.item span{flex:1 1 200px}.item img{width:56px;height:56px;object-fit:cover;border-radius:8px}.item input{width:100px}
+#toast{position:fixed;right:16px;bottom:16px;background:#0b6b3a;color:#fff;padding:12px 18px;border-radius:8px}#toast.bad{background:#a32020}
 @media(prefers-reduced-motion:reduce){svg.i{transition:none}}
 </style></head><body>
 <div id="gate"><form id="login"><h1>MASTERS FC</h1>
@@ -24,14 +29,9 @@ main{flex:999 1 340px;min-width:0;padding:28px;display:grid;gap:18px;align-conte
 <button type="button" class="alt" id="google">Continue with Google</button>
 <button type="button" class="link" id="forgot">Forgot password?</button><p id="msg" role="status"></p></form></div>
 <div id="app" hidden>
-<nav><strong class="logo">MASTERS FC</strong><p id="who"></p>
-<button><svg class="i" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Dashboard</button>
-<button id="out"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg>Log out</button></nav>
-<main><h1>Admin workspace</h1>
-<div class="row"><div class="card">Fans signed up<h2 id="fans">–</h2></div><div class="card">Matches saved<h2 id="count">–</h2></div></div>
-<section class="card"><b>Visits last month</b><p>Sample line only. Visit tracking is not connected yet.</p>
-<svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Sample visits graph"><polyline fill="none" stroke="#0b6b3a" stroke-width="2" points="0,80 40,65 80,70 120,45 160,55 200,30 240,40 300,15"/></svg></section>
-<section class="card"><b>Next 3 fixtures</b><div class="row" id="next"></div></section></main></div>
+<nav><strong class="logo">MASTERS FC</strong><p id="who"></p><div id="tabs" style="display:grid;gap:4px"></div>
+<button id="out">Log out</button></nav>
+<main><h1 id="title"></h1><div id="view" style="display:grid;gap:18px"></div></main></div><div id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const URL_="https://ivwoshvpxgaigpnpluqq.supabase.co";
@@ -42,22 +42,96 @@ const recovery=location.hash.includes("type=recovery");
 const db=supabase.createClient(URL_,KEY);
 $("google").onclick=async()=>{const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href.split("#")[0]}});
   if(error)$("msg").textContent=error.message};
+const T={ // label:[table,bucket,fields]
+  News:["news","news-images",["title*","category|News,Women","body*:textarea","published_at:date","image_url:photo"]],
+  Gallery:["gallery","site-gallery",["image_url*:photo","caption*"]],
+  Players:["players","site-gallery",["name*","number:number","position|Goalkeeper,Defender,Midfielder,Forward","photo_url:photo"]],
+  Staff:["staff","site-gallery",["name*","role*","photo_url:photo"]],
+  Competitions:["competitions",null,["name*","short_name"]],
+  Fixtures:["matches","site-gallery",["opponent*","competition*","competition_type|league,cup","home_away|home,away","match_date*:date","kick_off:time","venue","artwork_url:photo"]]};
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const say=(msg,bad)=>{const t=$("toast");t.textContent=msg;t.className=bad?"bad":"";t.hidden=false;setTimeout(()=>t.hidden=true,5000)};
+const done=(r,msg,tab)=>{if(r.error){say(r.error.message,true);return false}say(msg);if(tab)open_(tab);return true};
+const btn=(label,fn)=>el("button",{type:"button",textContent:label,onclick:fn});
+const card=(h,...c)=>el("section",{className:"card"},el("b",{textContent:h}),...c);
+const season=async()=>(await db.from("season_books").select("*").eq("active",true).limit(1)).data?.[0];
+
+function form(tab){
+  const [table,bucket,fields]=T[tab],f=el("form",{className:"f"});
+  for(const spec of fields){
+    const [head,type="text"]=spec.split(":"),[raw,opts]=head.split("|");
+    const name=raw.replace("*",""),req=raw.endsWith("*");
+    let input,extra="";
+    if(opts)input=el("select",{},...opts.split(",").map(o=>el("option",{value:o,textContent:o})));
+    else if(type==="textarea")input=el("textarea",{rows:4});
+    else if(type==="photo"){input=el("input",{type:"file",accept:"image/*"});extra=el("img",{hidden:true,alt:"Preview",width:120});
+      input.onchange=()=>{if(input.files[0]){extra.src=URL.createObjectURL(input.files[0]);extra.hidden=false}}}
+    else input=el("input",{type});
+    input.name=name;input.required=req;
+    f.append(el("label",{},name.replace(/_url$/,"").replace(/_/g," "),input,extra));
+  }
+  const save=el("button",{textContent:"Save"});f.append(save);
+  f.onsubmit=async e=>{e.preventDefault();save.disabled=true;
+    const row={};
+    for(const i of f.querySelectorAll("[name]")){
+      if(i.type==="file"){const file=i.files[0];if(!file)continue;
+        const path=crypto.randomUUID()+"."+file.name.split(".").pop();
+        const up=await db.storage.from(bucket).upload(path,file);
+        if(up.error){say(up.error.message,true);save.disabled=false;return}
+        row[i.name]=db.storage.from(bucket).getPublicUrl(path).data.publicUrl}
+      else if(i.value!=="")row[i.name]=i.value}
+    if(table==="matches"){const s=await season();if(!s){say("Start a season first",true);save.disabled=false;return}row.season=s.name}
+    if(!done(await db.from(table).insert(row),"Saved",tab))save.disabled=false};
+  return f;
+}
+function item(tab,x){
+  const table=T[tab][0],img=x.image_url||x.photo_url||x.artwork_url;
+  const row=el("div",{className:"item"});
+  if(img)row.append(el("img",{src:img,alt:""}));
+  row.append(el("span",{textContent:x.opponent?`${x.match_date} vs ${x.opponent} (${x.competition}, ${x.status}) ${x.masters_goals??""}-${x.opponent_goals??""}`:(x.title||x.name||x.caption)}));
+  if(table==="matches"){
+    const a=el("input",{type:"number",min:0,placeholder:"Masters",value:x.masters_goals??""}),b=el("input",{type:"number",min:0,placeholder:"Them",value:x.opponent_goals??""});
+    const d=el("input",{type:"date",value:x.match_date,style:"width:150px"});
+    const set=async(v,m)=>done(await db.from(table).update(v).eq("id",x.id),m,tab);
+    row.append(a,b,btn("Save result",()=>a.value===""||b.value===""?say("Enter both scores",true):set({masters_goals:+a.value,opponent_goals:+b.value,status:"played"},"Result saved")),
+      btn("PP",()=>set({status:"postponed"},"Marked postponed")));
+    if(x.status==="postponed")row.append(d,btn("Reschedule",()=>set({match_date:d.value,status:"upcoming"},"Rescheduled")));
+  }
+  row.append(btn("Delete",async()=>{if(confirm("Delete this for good?"))done(await db.from(table).delete().eq("id",x.id),"Deleted",tab)}));
+  return row;
+}
+async function open_(tab){
+  $("title").textContent=tab;
+  for(const b of $("tabs").children)b.className=b.textContent===tab?"on":"";
+  const v=$("view");v.replaceChildren();
+  if(tab==="Dashboard"){
+    const f=await db.from("subscribers").select("*",{count:"exact",head:true});
+    const n=await db.from("matches").select("*").eq("status","upcoming").gte("match_date",new Date().toLocaleDateString("en-CA")).order("match_date").limit(3);
+    v.append(card("Fans signed up",el("h2",{textContent:f.error?"Error":f.count})),
+      card("Visits last month (sample figures)",el("div",{innerHTML:'<svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Sample visits graph"><polyline fill="none" stroke="#0b6b3a" stroke-width="2" points="0,80 40,65 80,70 120,45 160,55 200,30 240,40 300,15"/></svg>'})),
+      card("Next 3 fixtures",...(n.data||[]).map(x=>el("p",{textContent:`${x.match_date} ${x.kick_off||""} vs ${x.opponent}`}))));
+    return;
+  }
+  if(tab==="Fixtures"){
+    const s=await season(),name=el("input",{placeholder:"e.g. 2026/27"});
+    v.append(card("Season: "+(s?s.name:"none running"),el("div",{className:"item"},name,
+      btn("Start season",async()=>{if(!name.value)return say("Type a season name",true);
+        const off=await db.from("season_books").update({active:false}).eq("active",true);
+        if(!off.error)done(await db.from("season_books").insert({name:name.value,active:true}),"Season started",tab)}),
+      btn("End season",async()=>{if(confirm("End the current season?"))done(await db.from("season_books").update({active:false}).eq("active",true),"Season ended",tab)}))));
+  }
+  const r=await db.from(T[tab][0]).select("*").order(tab==="Fixtures"?"match_date":"created_at",{ascending:tab==="Fixtures"});
+  if(r.error)say(r.error.message,true);
+  v.append(card("Add new",form(tab)),card("Saved",...(r.data||[]).map(x=>item(tab,x))));
+}
 async function show(){
   const {data:{session}}=await db.auth.getSession(); if(!session)return;
   const {data:ok,error}=await db.rpc("is_admin");
   if(error){$("msg").textContent=error.message;return}
-  if(!ok){location.replace("index.html");return}
+  if(!ok){const u=session.user;await db.from("subscribers").insert({user_id:u.id,email:u.email});location.replace("index.html");return}
   $("gate").hidden=true;$("app").hidden=false;$("who").textContent=session.user.email;
-  const f=await db.from("subscribers").select("*",{count:"exact",head:true});
-  $("fans").textContent=f.error?"Error":f.count;
-  const m=await db.from("matches").select("*");
-  if(m.error){$("next").textContent=m.error.message;return}
-  $("count").textContent=m.data.length;
-  const key=Object.keys(m.data[0]||{}).find(k=>/kickoff|match_?date|date|starts/i.test(k));
-  const list=key?m.data.filter(x=>new Date(x[key])>new Date()).sort((a,b)=>new Date(a[key])-new Date(b[key])).slice(0,3):[];
-  $("next").replaceChildren(...list.map(x=>{const p=document.createElement("p");
-    p.textContent=Object.entries(x).filter(([k,v])=>v!==null&&/opponent|home|away|date|kickoff|time|venue/i.test(k)).map(e=>e[1]).join(", ");return p}));
-  if(!list.length)$("next").textContent="No upcoming fixtures found.";
+  $("tabs").replaceChildren(...["Dashboard",...Object.keys(T)].map(t=>btn(t,()=>open_(t))));
+  open_("Dashboard");
 }
 $("login").onsubmit=async e=>{e.preventDefault();$("msg").textContent="";
   const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
