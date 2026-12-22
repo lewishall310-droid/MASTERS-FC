@@ -5,18 +5,24 @@
 body{margin:0;font:14px Inter,sans-serif;background:#f4f8f6;color:#10231a}[hidden]{display:none!important}
 h1,.logo{font-family:Oswald,sans-serif}button,input{font:inherit;min-height:44px;border-radius:8px}
 input{border:1px solid #9aa8a0;padding:0 10px}button{border:0;background:#0b6b3a;color:#fff;padding:0 16px;cursor:pointer}
-#login{max-width:340px;margin:12vh auto;display:grid;gap:12px;padding:20px}#app{display:flex;flex-wrap:wrap;min-height:100vh}
+#login{display:grid;gap:12px}#app{display:flex;flex-wrap:wrap;min-height:100vh}
 nav{flex:1 0 230px;background:#0d2318;color:#fff;padding:20px;display:flex;flex-direction:column;gap:6px}
 nav button{display:flex;align-items:center;gap:10px;background:none;text-align:left}nav button:hover{background:#1b3a2a}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .2s}button:hover svg.i{transform:scale(1.2)}
 main{flex:999 1 340px;min-width:0;padding:28px;display:grid;gap:18px;align-content:start}
 .card{background:#fff;border:1px solid #dbe4df;border-radius:12px;padding:20px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+#gate{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#0d2318}
+#gate::before{content:"";position:absolute;inset:-20px;background:url(team.jpg) center/cover;filter:blur(8px) brightness(.55)}
+#login{position:relative;width:min(340px,86vw);margin:20px 0;background:#fff;border-radius:16px;padding:24px}#login h1{margin:0;text-align:center}
+#login .alt{background:#fff;color:#10231a;border:1px solid #9aa8a0}#login .link{background:none;color:#0b6b3a}
 @media(prefers-reduced-motion:reduce){svg.i{transition:none}}
 </style></head><body>
-<form id="login"><h1>Masters FC Admin</h1>
-<input id="email" type="email" placeholder="Email" aria-label="Email" required>
-<input id="pass" type="password" placeholder="Password" aria-label="Password">
-<button>Log in</button><button type="button" id="forgot">Email me a password reset</button><p id="msg" role="status"></p></form>
+<div id="gate"><form id="login"><h1>MASTERS FC</h1>
+<input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+<input id="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+<button>Sign in</button><button type="button" class="alt" id="signup">Sign up</button>
+<button type="button" class="alt" id="google">Continue with Google</button>
+<button type="button" class="link" id="forgot">Forgot password?</button><p id="msg" role="status"></p></form></div>
 <div id="app" hidden>
 <nav><strong class="logo">MASTERS FC</strong><p id="who"></p>
 <button><svg class="i" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Dashboard</button>
@@ -32,12 +38,16 @@ const URL_="https://ivwoshvpxgaigpnpluqq.supabase.co";
 const KEY="sb_publishable_yZqPHjtyi9zv2ofbo1OGpg_8XSZMUNV"; // never the service_role or secret key
 const $=id=>document.getElementById(id);
 if(KEY.startsWith("PASTE")){$("msg").textContent="Add your publishable key in admin.html first."}else{
+const recovery=location.hash.includes("type=recovery");
 const db=supabase.createClient(URL_,KEY);
+$("google").onclick=async()=>{const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href.split("#")[0]}});
+  if(error)$("msg").textContent=error.message};
 async function show(){
   const {data:{session}}=await db.auth.getSession(); if(!session)return;
   const {data:ok,error}=await db.rpc("is_admin");
-  if(error||!ok){await db.auth.signOut();$("msg").textContent=error?error.message:"This account is not an admin.";return}
-  $("login").hidden=true;$("app").hidden=false;$("who").textContent=session.user.email;
+  if(error){$("msg").textContent=error.message;return}
+  if(!ok){location.replace("index.html");return}
+  $("gate").hidden=true;$("app").hidden=false;$("who").textContent=session.user.email;
   const f=await db.from("subscribers").select("*",{count:"exact",head:true});
   $("fans").textContent=f.error?"Error":f.count;
   const m=await db.from("matches").select("*");
@@ -52,11 +62,17 @@ async function show(){
 $("login").onsubmit=async e=>{e.preventDefault();$("msg").textContent="";
   const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
   if(error)$("msg").textContent=error.message;else show()};
+$("signup").onclick=async()=>{const email=$("email").value,password=$("pass").value;
+  if(!email||password.length<8){$("msg").textContent="Enter your email and a password of at least 8 characters.";return}
+  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}});
+  if(error)$("msg").textContent=error.message;
+  else if(data.session)show();
+  else $("msg").textContent="Check your email to confirm. If you already have an account, log in instead."};
 $("forgot").onclick=async()=>{const {error}=await db.auth.resetPasswordForEmail($("email").value,{redirectTo:location.href.split("#")[0]});
   $("msg").textContent=error?error.message:"Check your email for the reset link."};
 db.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")setTimeout(async()=>{const p=prompt("New password");
-  if(p){const {error}=await db.auth.updateUser({password:p});alert(error?error.message:"Password changed.")}},0)});
+  if(p){const {error}=await db.auth.updateUser({password:p});alert(error?error.message:"Password changed.");if(!error)show()}},0)});
 $("out").onclick=async()=>{await db.auth.signOut();location.reload()};
-show();
+if(!recovery)show();
 }
 </script></body></html>
